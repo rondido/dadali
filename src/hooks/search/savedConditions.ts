@@ -26,3 +26,23 @@ export function saveConditions(conditions: SearchConditions): void {
     // 저장하지 못해도 이번 방문의 검색에는 지장이 없다
   }
 }
+
+// 검색창에서 고른 지역 (시·도). 첫 화면으로 돌아가도 남겨 두어, 다시 찾을 때 고르지 않아도 되게 한다
+const REGION_KEY = "dadali:region";
+
+export function loadSavedRegion(): string | null {
+  try {
+    return window.localStorage.getItem(REGION_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function saveRegion(region: string | null): void {
+  try {
+    if (region) window.localStorage.setItem(REGION_KEY, region);
+    else window.localStorage.removeItem(REGION_KEY);
+  } catch {
+    // 저장하지 못해도 이번 방문의 검색에는 지장이 없다
+  }
+}

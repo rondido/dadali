@@ -22,7 +22,7 @@ import {
   type ConditionChip,
   type SearchConditions,
 } from "@/domain/search/conditions";
-import type { RegionCode } from "@/domain/search/conditionValues";
+import { isRegionCode, type RegionCode } from "@/domain/search/conditionValues";
 import {
   EMPTY_DETAILS,
   detailsFromParams,
@@ -33,7 +33,7 @@ import {
 } from "@/domain/search/detailFilters";
 import { interpretQuery, type DictionaryEntry } from "@/domain/search/interpretQuery";
 import { keywordsFromParams, writeKeywords } from "@/domain/search/keywords";
-import { loadSavedConditions, saveConditions } from "./savedConditions";
+import { loadSavedConditions, loadSavedRegion, saveConditions, saveRegion } from "./savedConditions";
 
 // 조건 없이 전체 보드를 볼 때 URL에 붙이는 표시
 const SHOW_ALL_PARAM = "all";
@@ -97,6 +97,16 @@ export function useSearch(dictionary: DictionaryEntry[]) {
   const noticeLoading = pendingNoticeId !== null && pendingNoticeId !== urlNoticeId;
 
   const [notes, setNotes] = useState<InterpretationNotes>(NO_NOTES);
+  // 첫 화면 검색창에서 고른 지역. 결과 화면에서는 조건의 지역이 곧 검색창의 지역이다
+  const [homeRegion, setHomeRegion] = useState<RegionCode | null>(null);
+  useEffect(() => {
+    const saved = loadSavedRegion();
+    if (saved && isRegionCode(saved)) setHomeRegion(saved);
+  }, []);
+  const rememberRegion = (region: RegionCode | null) => {
+    setHomeRegion(region);
+    saveRegion(region);
+  };
   // 이 화면에서 패널을 열어 방문 기록이 하나 쌓였는지. 그렇다면 닫을 때 뒤로 가서 기록을 되돌린다
   const openedHere = useRef(false);
 
@@ -227,10 +237,29 @@ export function useSearch(dictionary: DictionaryEntry[]) {
     regionChoices: notes.regionChoices.filter((code) => code !== conditions.region),
     unknownTerms: keywords,
 
+    // 검색창 왼쪽에 보이는 지역 (전국이면 null)
+    region: showResults ? conditions.region : homeRegion,
+    // 검색창에서 지역을 고른다. 첫 화면에서는 기억만 하고, 결과 화면에서는 바로 조건을 바꾼다
+    setRegion(region: RegionCode | null) {
+      rememberRegion(region);
+      if (!showResults) return;
+      setNotes(NO_NOTES);
+      go(region ? withChip(conditions, { kind: "region", value: region }) : { ...conditions, region: null, district: null });
+    },
+
     // 문장을 해석해 조건을 바꾼다. 문장 자체는 남기지 않고, 조건으로 바꾸지 못한 단어만 주소(kw)에 담는다
+    // 문장에 지역이 없으면 검색창에서 고른 지역으로 찾는다 (결과 화면이면 시·군·구까지 그대로)
     search(text: string) {
       const result = interpretQuery(text, dictionary);
-      go(result.conditions, "now", "push", result.unknownTerms);
+      const typed = result.conditions;
+      const next =
+        typed.region !== null
+          ? typed
+          : showResults
+            ? { ...typed, region: conditions.region, district: conditions.district }
+            : { ...typed, region: homeRegion };
+      if (typed.region !== null) rememberRegion(typed.region);
+      go(next, "now", "push", result.unknownTerms);
       setNotes({ regionChoices: result.regionChoices, query: text.trim() });
     },
     // 직접 고른 조건으로 찾는다. 해석한 문장이 없으므로 안내도 비운다
@@ -284,7 +313,7 @@ export function useSearch(dictionary: DictionaryEntry[]) {
     },
     showAll() {
       setNotes(NO_NOTES);
-      go(EMPTY_CONDITIONS, "now", "push", []);
+      go({ ...EMPTY_CONDITIONS, region: homeRegion }, "now", "push", []);
     },
     // 저장된 조건을 지우고 첫 화면으로 (전환은 바로 시작한다)
     details,
@@ -294,6 +323,8 @@ export function useSearch(dictionary: DictionaryEntry[]) {
     },
     startOver() {
       setNotes(NO_NOTES);
+      // 결과 화면에서 마지막으로 쓰던 지역을 첫 화면 검색창에 남긴다 (칩으로 뺐으면 전국)
+      if (showResults) rememberRegion(conditions.region);
       saveConditions(EMPTY_CONDITIONS);
       change({ conditions: EMPTY_CONDITIONS, showResults: false, keywords: [] }, "now", "push");
     },

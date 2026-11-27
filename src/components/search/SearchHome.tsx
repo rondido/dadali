@@ -472,7 +472,7 @@ export default function SearchHome({
             작은 로고는 흐름 밖(absolute)에 두고 왼쪽 여백만 부드럽게 열어 자리를 만든다. 로고가 끼어들며 검색창을 밀지 않게 하기 위함 */}
         <div
           className={`relative mx-auto flex w-full items-center transition-[max-width,padding] ${move} ${
-            start ? "max-w-2xl pl-0" : "max-w-full pl-40"
+            start ? "max-w-2xl pl-0" : "max-w-full pl-12 sm:pl-40"
           }`}
         >
           {/* 서비스 이름을 누르면 첫 화면으로. 저장된 조건이 남아 있으면 첫 화면에서 다시 보드로 넘어가므로 지우고 이동한다 */}
@@ -489,10 +489,18 @@ export default function SearchHome({
               }`}
             >
               <LogoMark className="h-8 w-auto" />
-              <Wordmark />
+              {/* 좁은 화면에서는 마크만 두어 검색창(지역·입력) 자리를 넓힌다 */}
+              <span className="hidden sm:inline">
+                <Wordmark />
+              </span>
             </Link>
           )}
-          <SearchBox size={start ? "large" : "compact"} onSearch={search.search} />
+          <SearchBox
+            size={start ? "large" : "compact"}
+            onSearch={search.search}
+            region={search.region}
+            onRegionChange={search.setRegion}
+          />
         </div>
 
         {!showResultsArea ? (
