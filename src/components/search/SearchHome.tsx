@@ -12,6 +12,7 @@ import NoticePanel from "@/components/notice/NoticePanel";
 import type { PopularNotice } from "@/db/homeData";
 import ConditionBar from "@/components/search/ConditionBar";
 import ConditionPicker from "@/components/search/ConditionPicker";
+import RegionTabs from "@/components/search/RegionTabs";
 import SearchBox from "@/components/search/SearchBox";
 import StartScreen from "@/components/search/StartScreen";
 import { ListSkeleton, ResultsSkeleton, Skeleton, StartSkeleton } from "@/components/ui/Skeleton";
@@ -468,6 +469,13 @@ export default function SearchHome({
           </div>
         </div>
 
+        {/* 지역 탭줄: 첫 화면에서만 검색창 바로 위에 둔다. 결과 화면에서는 지역 칩으로 바꾼다 */}
+        {!showResultsArea && (
+          <div className="relative z-20 mx-auto w-full max-w-2xl motion-safe:animate-fade-in">
+            <RegionTabs region={search.region} onChange={search.setRegion} />
+          </div>
+        )}
+
         {/* 검색창 줄: 가운데를 기준으로 양옆으로 고르게 늘어난다 (목표 폭을 정확히 100%로 두어 끝에서 뚝 멈추지 않게).
             작은 로고는 흐름 밖(absolute)에 두고 왼쪽 여백만 부드럽게 열어 자리를 만든다. 로고가 끼어들며 검색창을 밀지 않게 하기 위함 */}
         <div
@@ -495,12 +503,7 @@ export default function SearchHome({
               </span>
             </Link>
           )}
-          <SearchBox
-            size={start ? "large" : "compact"}
-            onSearch={search.search}
-            region={search.region}
-            onRegionChange={search.setRegion}
-          />
+          <SearchBox size={start ? "large" : "compact"} onSearch={search.search} />
         </div>
 
         {!showResultsArea ? (
