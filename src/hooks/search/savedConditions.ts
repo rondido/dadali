@@ -27,7 +27,7 @@ export function saveConditions(conditions: SearchConditions): void {
   }
 }
 
-// 검색창에서 고른 지역 (시·도). 첫 화면으로 돌아가도 남겨 두어, 다시 찾을 때 고르지 않아도 되게 한다
+// 첫 화면 지역 탭줄에서 고른 지역 (시·도). 첫 화면으로 돌아가도 남겨 두어, 다시 찾을 때 고르지 않아도 되게 한다
 const REGION_KEY = "dadali:region";
 
 export function loadSavedRegion(): string | null {

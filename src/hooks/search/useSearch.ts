@@ -97,7 +97,7 @@ export function useSearch(dictionary: DictionaryEntry[]) {
   const noticeLoading = pendingNoticeId !== null && pendingNoticeId !== urlNoticeId;
 
   const [notes, setNotes] = useState<InterpretationNotes>(NO_NOTES);
-  // 첫 화면 검색창에서 고른 지역. 결과 화면에서는 조건의 지역이 곧 검색창의 지역이다
+  // 첫 화면 지역 탭줄에서 고른 지역. 결과 화면에서는 조건의 지역(칩)을 쓴다
   const [homeRegion, setHomeRegion] = useState<RegionCode | null>(null);
   useEffect(() => {
     const saved = loadSavedRegion();
@@ -237,9 +237,9 @@ export function useSearch(dictionary: DictionaryEntry[]) {
     regionChoices: notes.regionChoices.filter((code) => code !== conditions.region),
     unknownTerms: keywords,
 
-    // 검색창 왼쪽에 보이는 지역 (전국이면 null)
+    // 지금 고른 지역 (전국이면 null). 첫 화면에서는 탭줄 값, 결과 화면에서는 조건의 지역
     region: showResults ? conditions.region : homeRegion,
-    // 검색창에서 지역을 고른다. 첫 화면에서는 기억만 하고, 결과 화면에서는 바로 조건을 바꾼다
+    // 지역을 고른다. 첫 화면에서는 기억만 하고, 결과 화면에서는 바로 조건을 바꾼다
     setRegion(region: RegionCode | null) {
       rememberRegion(region);
       if (!showResults) return;
@@ -248,7 +248,7 @@ export function useSearch(dictionary: DictionaryEntry[]) {
     },
 
     // 문장을 해석해 조건을 바꾼다. 문장 자체는 남기지 않고, 조건으로 바꾸지 못한 단어만 주소(kw)에 담는다
-    // 문장에 지역이 없으면 검색창에서 고른 지역으로 찾는다 (결과 화면이면 시·군·구까지 그대로)
+    // 문장에 지역이 없으면 고른 지역으로 찾는다 (결과 화면이면 시·군·구까지 그대로)
     search(text: string) {
       const result = interpretQuery(text, dictionary);
       const typed = result.conditions;
