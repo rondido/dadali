@@ -436,9 +436,10 @@ export default function SearchHome({
   const leavingClass = "motion-safe:animate-fade-out pointer-events-none";
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+    // 첫 화면은 바로가기·곧 마감 등이 길어 화면째 스크롤하고, 결과 화면은 목록 영역만 스크롤한다
+    <div className={`flex min-h-0 flex-1 flex-col ${showResultsArea ? "overflow-hidden" : "overflow-y-auto"}`}>
       {/* 머리: 첫 화면에서는 화면 가운데쯤, 결과 화면에서는 맨 위. 검색창은 두 화면이 같은 것을 써서 입력한 글이 그대로 남는다 */}
-      <div className={`flex shrink-0 flex-col transition-[padding] ${move} ${start ? "pt-[22vh]" : "pt-1"}`}>
+      <div className={`flex shrink-0 flex-col transition-[padding] ${move} ${start ? "pt-[9vh]" : "pt-1"}`}>
         {/* 큰 로고: 첫 화면에서만 펼치고, 검색하면 먼저 빠르게 투명해진 뒤 위아래로 접힌다 (접히는 도중 잘린 글자 조각이 보이지 않게) */}
         <div
           aria-hidden={!start}
@@ -507,7 +508,16 @@ export default function SearchHome({
         </div>
 
         {!showResultsArea ? (
-          <StartScreen popular={popular} onSearch={search.search} onOpenNotice={search.openNotice} onShowAll={search.showAll} />
+          <StartScreen
+            notices={notices}
+            region={search.region}
+            today={today}
+            popular={popular}
+            onSearch={search.search}
+            onApply={search.applyConditions}
+            onOpenNotice={search.openNotice}
+            onShowAll={search.showAll}
+          />
         ) : (
           // 떠오르기 애니메이션은 끝난 뒤에도 이 요소를 별도 쌓임 층으로 만든다. 그 안에 있는 조건 추가 창의 z-50이 갇혀
           // dim과 목록 뒤로 가려지지 않도록, 창이 열리면(data-add-open) 이 요소 자체를 dim 위로 올린다

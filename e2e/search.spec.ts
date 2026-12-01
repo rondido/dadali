@@ -23,10 +23,29 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe("입력 전 첫 화면", () => {
-  test("입력창과 개인정보 안내, 예시 검색어만 보여줍니다", async ({ page }) => {
+  test("입력창과 개인정보 안내, 바로가기·곧 마감·예시 검색어를 보여주고 결과 목록은 없습니다", async ({ page }) => {
     await expect(page.getByRole("searchbox", { name: "내 상황" })).toBeVisible();
     await expect(page.getByText(/검색어는 저장하지 않아요/)).toBeVisible();
-    await expect(page.getByRole("heading", { level: 2 })).toHaveCount(0);
+    await expect(page.getByRole("list", { name: "처지별 바로가기" }).getByRole("button")).toHaveCount(8);
+    await expect(page.getByRole("region", { name: "곧 마감" })).toBeVisible();
+    await expect(page.getByRole("region", { name: /^접수 중/ })).toHaveCount(0);
+  });
+
+  test("처지 바로가기를 누르면 고른 지역과 그 조건으로 바로 찾습니다", async ({ page }) => {
+    await page.getByRole("group", { name: "지역" }).getByRole("button", { name: "부산", exact: true }).click();
+    await page.getByRole("list", { name: "처지별 바로가기" }).getByRole("button", { name: "청년" }).click();
+
+    await expect(page).toHaveURL(/region=26/);
+    await expect(page).toHaveURL(/age=youth/);
+  });
+
+  test("곧 마감 카드를 누르면 그 공고의 상세를 엽니다", async ({ page }) => {
+    const card = page.getByRole("region", { name: "곧 마감" }).getByRole("listitem").first().getByRole("button");
+    const title = (await card.locator("span").nth(1).textContent())!;
+    await card.click();
+
+    await expect(page).toHaveURL(/notice=/);
+    await expect(page.locator('aside[aria-labelledby="notice-panel-title"]')).toContainText(title);
   });
 
   test("예시 검색어를 누르면 그 문장으로 찾고 검색창에 조건 칩과 목록이 붙습니다", async ({ page }) => {
