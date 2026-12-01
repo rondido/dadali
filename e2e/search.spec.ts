@@ -203,3 +203,57 @@ test.describe("조건으로 바꾸지 못한 단어", () => {
     await expect(page.getByText(/'고양이'는 조건으로 찾지 못했어요/)).toBeVisible();
   });
 });
+
+test.describe("첫 화면 지역 탭줄", () => {
+  const regionTabs = (page: Page) => page.getByRole("group", { name: "지역" });
+  const tab = (page: Page, name: string) => regionTabs(page).getByRole("button", { name, exact: true });
+
+  test("처음에는 전국이 골라져 있습니다", async ({ page }) => {
+    await expect(tab(page, "전국")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("지역 탭을 고르고 찾으면 문장에 지역이 없어도 그 지역으로 찾습니다", async ({ page }) => {
+    await tab(page, "서울").click();
+    await searchFor(page, "청년");
+
+    await expect(page).toHaveURL(/region=11/);
+    await expect(chips(page)).toHaveText([/지역\s*서울/, /나이대\s*청년/]);
+  });
+
+  test("문장에 지역이 있으면 탭보다 문장의 지역으로 찾습니다", async ({ page }) => {
+    await tab(page, "서울").click();
+    await searchFor(page, "부산 대학생 월세");
+
+    await expect(page).toHaveURL(/region=26/);
+  });
+
+  test("더보기에서 고른 시·도를 탭줄에 넣고 바둑판을 닫습니다", async ({ page }) => {
+    await regionTabs(page).getByRole("button", { name: "더보기" }).click();
+    await page.locator("#region-more").getByRole("button", { name: "제주" }).click();
+
+    await expect(page.locator("#region-more")).toHaveCount(0);
+    await expect(tab(page, "제주")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("더보기는 Esc를 누르면 닫힙니다", async ({ page }) => {
+    await regionTabs(page).getByRole("button", { name: "더보기" }).click();
+    await expect(page.locator("#region-more")).toBeVisible();
+
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#region-more")).toHaveCount(0);
+  });
+
+  test("고른 지역은 다시 들어와도 남아 있습니다", async ({ page }) => {
+    await tab(page, "경기").click();
+    await page.reload();
+
+    await expect(tab(page, "경기")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("지역을 고르고 전체 지원사업 보기를 누르면 그 지역의 지원사업을 엽니다", async ({ page }) => {
+    await tab(page, "부산").click();
+    await page.getByRole("button", { name: "전체 지원사업 보기" }).click();
+
+    await expect(page).toHaveURL(/region=26/);
+  });
+});
