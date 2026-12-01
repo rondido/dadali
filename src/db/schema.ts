@@ -27,7 +27,7 @@ const tsvector = customType<{ data: string }>({
 const OFFICIAL_URL = sql.raw(String.raw`'^https?://([a-z0-9-]+\.)*(go\.kr|or\.kr|gov\.kr|sbiz24\.kr)(/|$)'`);
 
 // 공고 출처: 수집 API 또는 운영자 수동 입력
-export const sourceEnum = pgEnum("source", ["kstartup", "gov24", "manual"]);
+export const sourceEnum = pgEnum("source", ["kstartup", "gov24", "bizinfo", "manual"]);
 
 // 수집 시 날짜 해석 결과
 export const parseStatusEnum = pgEnum("parse_status", ["ok", "no_date", "check"]);
@@ -83,6 +83,8 @@ export const notice = pgTable(
     regionCodes: text("region_codes").array().notNull().default([]), // 시·도 코드 (법정동 앞 2자리)
     sigunguCode: text("sigungu_code"), // 예약 필드, 화면 미사용
     industries: text("industries").array().notNull().default([]),
+    // 대상(가구 상황: TARGETS). 장애인·저소득처럼 신청 자격이 특정 처지로 정해질 때만, AI 태깅이 채운다
+    targets: text("targets").array().notNull().default([]),
 
     // 운영
     isHidden: boolean("is_hidden").notNull().default(false),

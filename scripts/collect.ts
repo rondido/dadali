@@ -1,8 +1,11 @@
 /**
  * 공고 수집 스크립트 (기획서 13장 데이터 수집 정책)
  *
- * 실행: npm run collect            두 소스 모두
+ * 실행: npm run collect            모든 소스
  *       npm run collect -- gov24   한 소스만
+ *
+ * 인증키: K-Startup·정부24는 공공데이터포털 키(DATA_GO_KR_KEY), 기업마당은 기업마당에서 받은 키(BIZINFO_KEY).
+ * BIZINFO_KEY가 없으면 기업마당만 건너뛴다 (키를 받기 전에도 매일 수집이 실패로 표시되지 않게)
  *
  * 하는 일: 공공데이터 API에서 받아 변환(src/domain/collect) → notice에 저장 → sync_log에 기록
  * - source + source_id가 같으면 고치고, 없으면 추가한다. 운영자가 고정한(is_locked) 공고는 건너뛴다
@@ -15,6 +18,7 @@ config({ path: ".env.local", quiet: true });
 const DEFAULT_URLS = {
   kstartup: "https://apis.data.go.kr/B552735/kisedKstartupService01/getAnnouncementInformation01",
   gov24: "https://api.odcloud.kr/api/gov24/v3/serviceList",
+  bizinfo: "https://www.bizinfo.go.kr/uss/rss/bizinfoApi.do",
 };
 
 type SourceName = keyof typeof DEFAULT_URLS;
@@ -30,13 +34,20 @@ interface SourceSpec {
 const SOURCES: Record<SourceName, SourceSpec> = {
   kstartup: { url: process.env.KSTARTUP_URL || DEFAULT_URLS.kstartup, perPage: 500, cond: { "rcrt_prgs_yn::EQ": "Y" } },
   gov24: { url: process.env.GOV24_URL || DEFAULT_URLS.gov24, perPage: 1000, cond: {} },
+  // 기업마당은 한 번에 전부 받는다 (fetchBizinfo, perPage·cond를 쓰지 않음)
+  bizinfo: { url: process.env.BIZINFO_URL || DEFAULT_URLS.bizinfo, perPage: 0, cond: {} },
 };
 
 const MAX_PAGES = 50; // 응답이 이상해도 끝없이 돌지 않게
 const BATCH = 500;
 
+// GitHub Secrets에 붙여 넣을 때 섞이기 쉬운 앞뒤 공백·줄바꿈·따옴표를 걷어 낸다 (섞이면 "등록되지 않은 인증키"로 거절된다)
+function cleanKey(value: string | undefined): string {
+  return (value ?? "").trim().replace(/^(["'])(.*)\1$/, "$2").trim();
+}
+
 function serviceKey(): string {
-  const key = process.env.DATA_GO_KR_KEY ?? "";
+  const key = cleanKey(process.env.DATA_GO_KR_KEY);
   if (!key) throw new Error("DATA_GO_KR_KEY가 없어요. .env.local 또는 GitHub Secrets를 확인하세요.");
   // Encoding 키(이미 %가 들어 있음)는 그대로, Decoding 키는 인코딩해서 붙인다
   return key.includes("%") ? key : encodeURIComponent(key);
@@ -44,7 +55,19 @@ function serviceKey(): string {
 
 // 오류 메시지에 인증키가 섞여 기록되지 않게 가린다
 function maskKey(text: string): string {
-  return text.replace(/serviceKey=[^&\s"<]*/g, "serviceKey=***");
+  return text.replace(/(serviceKey|crtfcKey)=[^&\s"<]*/g, "$1=***");
+}
+
+// 기업마당: 마감되지 않은 공고를 한 번에 받는다 (searchCnt=0이면 전부). 응답은 { jsonArray: [...] }
+// 키가 틀리면 200 응답에 { reqErr: "..." }가 온다
+async function fetchBizinfo(spec: SourceSpec): Promise<Item[]> {
+  const params = new URLSearchParams({ crtfcKey: cleanKey(process.env.BIZINFO_KEY), dataType: "json", searchCnt: "0" });
+  const res = await fetch(`${spec.url}?${params}`);
+  const body = await res.text();
+  if (!res.ok) throw new Error(`HTTP ${res.status}: ${maskKey(body.slice(0, 200))}`);
+  const json = JSON.parse(body) as { jsonArray?: Item[] | { item?: Item[] }; reqErr?: string };
+  if (json.reqErr) throw new Error(`기업마당 API 오류: ${json.reqErr}`);
+  return Array.isArray(json.jsonArray) ? json.jsonArray : (json.jsonArray?.item ?? []);
 }
 
 async function fetchAll(spec: SourceSpec): Promise<Item[]> {
@@ -70,16 +93,17 @@ async function collect(source: SourceName) {
   const { notice, syncLog } = await import("../src/db/schema");
   const { fromKstartup } = await import("../src/domain/collect/kstartup");
   const { fromGov24 } = await import("../src/domain/collect/gov24");
+  const { fromBizinfo } = await import("../src/domain/collect/bizinfo");
   const { eq, sql } = await import("drizzle-orm");
 
   const [log] = await db.insert(syncLog).values({ source, startedAt: new Date() }).returning({ id: syncLog.id });
   const stats = { fetched: 0, inserted: 0, updated: 0, failed: 0 };
 
   try {
-    const items = await fetchAll(SOURCES[source]);
+    const items = source === "bizinfo" ? await fetchBizinfo(SOURCES[source]) : await fetchAll(SOURCES[source]);
     stats.fetched = items.length;
 
-    const transform = source === "kstartup" ? fromKstartup : fromGov24;
+    const transform = { kstartup: fromKstartup, gov24: fromGov24, bizinfo: fromBizinfo }[source];
     const records = items.flatMap((item) => {
       try {
         const record = transform(item);
@@ -120,6 +144,7 @@ async function collect(source: SourceName) {
             ageGroups: keepAiTag("age_groups"),
             regionCodes: keepAiTag("region_codes"),
             industries: keepAiTag("industries"),
+            targets: keepAiTag("targets"),
             minorsOnly: keepAiTag("minors_only"),
             rawPayload: sql`excluded.raw_payload`,
             contentHash: sql`excluded.content_hash`,
@@ -145,10 +170,14 @@ async function collect(source: SourceName) {
 
 async function main() {
   const only = process.argv[2] as SourceName | undefined;
-  if (only && !(only in SOURCES)) throw new Error(`알 수 없는 소스: ${only} (kstartup, gov24 중 하나)`);
+  if (only && !(only in SOURCES)) throw new Error(`알 수 없는 소스: ${only} (kstartup, gov24, bizinfo 중 하나)`);
 
   let failed = false;
   for (const source of only ? [only] : (Object.keys(SOURCES) as SourceName[])) {
+    if (source === "bizinfo" && !cleanKey(process.env.BIZINFO_KEY)) {
+      console.log("- bizinfo: BIZINFO_KEY가 없어 건너뜀");
+      continue;
+    }
     try {
       await collect(source);
     } catch {

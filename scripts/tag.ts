@@ -35,7 +35,7 @@ const CONCURRENCY = 5;
 
 interface Candidate {
   id: string;
-  source: "kstartup" | "gov24";
+  source: "kstartup" | "gov24" | "bizinfo";
   isAlways: boolean;
   contentHash: string;
   rawPayload: Record<string, unknown>;
@@ -85,6 +85,7 @@ async function main() {
         regionCodes: tags.regions,
         ageGroups: tags.ages,
         industries: tags.industries,
+        targets: tags.targets,
         topics: tags.topics,
         minorsOnly: tags.minors_only,
         tagHash: c.contentHash,
