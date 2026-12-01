@@ -1,9 +1,9 @@
-// 수집한 공고를 DB(notice 테이블)에 넣기 전 모양. 변환 규칙(kstartup.ts, gov24.ts)이 만들고 수집 스크립트가 저장한다
+// 수집한 공고를 DB(notice 테이블)에 넣기 전 모양. 변환 규칙(kstartup.ts, gov24.ts, bizinfo.ts)이 만들고 수집 스크립트가 저장한다
 import type { IsoDate } from "@/domain/notice/notice";
 import type { AgeGroup, Industry, RegionCode, Target, Topic } from "@/domain/search/conditionValues";
 
 export interface NoticeRecord {
-  source: "kstartup" | "gov24";
+  source: "kstartup" | "gov24" | "bizinfo";
   sourceId: string;
   title: string;
   org: string;
@@ -30,7 +30,8 @@ export function decodeEntities(text: string): string {
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'");
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&nbsp;|&#160;/g, " ");
 }
 
 // 줄바꿈·연속 공백을 한 칸으로

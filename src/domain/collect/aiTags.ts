@@ -53,6 +53,10 @@ const TAG_FIELDS: Record<NoticeRecord["source"], string[]> = {
     "서비스명", "소관기관명", "소관기관유형", "서비스분야", "사용자구분", "지원유형", "서비스목적요약",
     "지원대상", "선정기준", "지원내용",
   ],
+  bizinfo: [
+    "pblancNm", "jrsdInsttNm", "excInsttNm", "pldirSportRealmLclasCodeNm", "pldirSportRealmMlsfcCodeNm", "trgetNm",
+    "hashtags", "bsnsSumryCn",
+  ],
 };
 
 const FIELD_MAX = 1500; // 한 필드가 아주 길어도 비용이 튀지 않게 자른다
