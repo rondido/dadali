@@ -54,7 +54,8 @@ const TAG_FIELDS: Record<NoticeRecord["source"], string[]> = {
     "지원대상", "선정기준", "지원내용",
   ],
   bizinfo: [
-    "pblancNm", "jrsdInsttNm", "excInsttNm", "pldirSportRealmLclasCodeNm", "trgetNm", "hashTags", "bsnsSumryCn",
+    "pblancNm", "jrsdInsttNm", "excInsttNm", "pldirSportRealmLclasCodeNm", "pldirSportRealmMlsfcCodeNm", "trgetNm",
+    "hashtags", "bsnsSumryCn",
   ],
 };
 
