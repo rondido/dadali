@@ -436,10 +436,10 @@ export default function SearchHome({
   const leavingClass = "motion-safe:animate-fade-out pointer-events-none";
 
   return (
-    // 첫 화면은 바로가기·곧 마감 등이 길어 화면째 스크롤하고, 결과 화면은 목록 영역만 스크롤한다
+    // 첫 화면은 한 화면에 들어가게 짰지만, 아주 작은 화면에서 잘리지 않도록 화면째 스크롤을 남긴다. 결과 화면은 목록 영역만 스크롤한다
     <div className={`flex min-h-0 flex-1 flex-col ${showResultsArea ? "overflow-hidden" : "overflow-y-auto"}`}>
       {/* 머리: 첫 화면에서는 화면 가운데쯤, 결과 화면에서는 맨 위. 검색창은 두 화면이 같은 것을 써서 입력한 글이 그대로 남는다 */}
-      <div className={`flex shrink-0 flex-col transition-[padding] ${move} ${start ? "pt-[9vh]" : "pt-1"}`}>
+      <div className={`flex shrink-0 flex-col transition-[padding] ${move} ${start ? "pt-[4vh] sm:pt-[7vh]" : "pt-1"}`}>
         {/* 큰 로고: 첫 화면에서만 펼치고, 검색하면 먼저 빠르게 투명해진 뒤 위아래로 접힌다 (접히는 도중 잘린 글자 조각이 보이지 않게) */}
         <div
           aria-hidden={!start}
@@ -450,22 +450,23 @@ export default function SearchHome({
           }`}
         >
           <div className="overflow-hidden">
-            <div className="flex flex-col items-center gap-3 pt-4 pb-10 text-center">
+            <div className="flex flex-col items-center gap-2 pt-4 pb-6 text-center sm:gap-3 sm:pb-8">
               {/* 로고 마크 + 서비스명 (마크는 장식이라 화면 낭독기는 이름만 읽는다) */}
-              <div className="flex items-center gap-5">
-                <LogoMark sparkle className="h-14 w-auto" />
+              <div className="flex items-center gap-4 sm:gap-5">
+                <LogoMark sparkle className="h-11 w-auto sm:h-14" />
                 {start && (
-                  <h1 className="text-5xl font-extrabold tracking-tight">
+                  <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl">
                     <Wordmark />
                   </h1>
                 )}
                 {!start && (
-                  <p className="text-5xl font-extrabold tracking-tight">
+                  <p className="text-4xl font-extrabold tracking-tight sm:text-5xl">
                     <Wordmark />
                   </p>
                 )}
               </div>
-              <p className="text-lg text-ink-2">이번 달 정부지원, 한눈에</p>
+              {/* 높이가 낮은 화면에서는 첫 화면이 스크롤 없이 들어가도록 소개 문구를 뺀다 */}
+              <p className="text-base text-ink-2 sm:text-lg [@media(max-height:760px)]:hidden">이번 달 정부지원, 한눈에</p>
             </div>
           </div>
         </div>

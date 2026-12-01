@@ -35,17 +35,20 @@ const POPULAR = [
 ];
 
 describe("HomeView", () => {
-  it("첫 화면에는 서비스명과 검색창, 예시 검색어만 보여줍니다", () => {
+  it("첫 화면에는 서비스명과 검색창, 처지 바로가기, 둘러볼 목록(예시 검색어 탭)을 보여줍니다", async () => {
     renderHome();
 
     expect(screen.getByRole("heading", { level: 1, name: "혜택모아" })).toBeInTheDocument();
     expect(screen.getByRole("searchbox", { name: "내 상황" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "처지별 바로가기" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "이렇게 찾기" }));
     expect(screen.getByRole("list", { name: "예시 검색어" })).toBeInTheDocument();
     expect(screen.queryByRole("article")).not.toBeInTheDocument();
   });
 
-  it("많이 찾는 혜택이 있으면 예시 검색어 대신 그 4건을 보여줍니다", () => {
+  it("많이 찾는 혜택이 있으면 예시 검색어 대신 그 4건을 보여줍니다", async () => {
     renderHome(false, POPULAR);
+    await userEvent.click(screen.getByRole("button", { name: "많이 찾는" }));
 
     const list = screen.getByRole("list", { name: "많이 찾는 혜택" });
     expect(list).toHaveTextContent("국민내일배움카드");
@@ -57,7 +60,8 @@ describe("HomeView", () => {
     push.mockClear();
     renderHome(false, POPULAR);
 
-    await userEvent.click(screen.getByRole("button", { name: "국민취업지원제도" }));
+    await userEvent.click(screen.getByRole("button", { name: "많이 찾는" }));
+    await userEvent.click(screen.getByRole("button", { name: /국민취업지원제도/ }));
 
     expect(push).toHaveBeenCalledWith(expect.stringContaining("notice=p3"), expect.anything());
   });
