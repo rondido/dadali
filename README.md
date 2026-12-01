@@ -46,6 +46,11 @@ npm run db:push
 
 주의: `npm run db:push`는 이미 있는 검사 규칙(CHECK)의 내용이 바뀐 것을 반영하지 못합니다. 규칙을 고쳤다면 `drizzle/`에 생성된 SQL을 보고 SQL Editor에서 직접 다시 만듭니다.
 
+## 도메인 연결
+
+링크 미리보기(OG) 그림 주소의 앞부분은 `NEXT_PUBLIC_SITE_URL`로 정합니다 (예: `https://hyetaekmoa.kr`). 비워 두면 Vercel 운영 주소를 씁니다.
+도메인을 연결하면 Vercel 환경변수에 이 값을 넣고 다시 배포합니다.
+
 ## 폴더 구조
 
 ```
