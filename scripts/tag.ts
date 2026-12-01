@@ -35,7 +35,7 @@ const CONCURRENCY = 5;
 
 interface Candidate {
   id: string;
-  source: "kstartup" | "gov24" | "bizinfo" | "lh";
+  source: "kstartup" | "gov24" | "bizinfo" | "youthcenter" | "lh";
   isAlways: boolean;
   contentHash: string;
   rawPayload: Record<string, unknown>;

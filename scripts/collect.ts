@@ -4,8 +4,9 @@
  * 실행: npm run collect            모든 소스
  *       npm run collect -- gov24   한 소스만
  *
- * 인증키: K-Startup·정부24·LH는 공공데이터포털 키(DATA_GO_KR_KEY, LH는 포털에서 따로 활용신청), 기업마당은 기업마당에서 받은 키(BIZINFO_KEY).
- * BIZINFO_KEY가 없으면 기업마당만 건너뛴다 (키를 받기 전에도 매일 수집이 실패로 표시되지 않게)
+ * 인증키: K-Startup·정부24·LH는 공공데이터포털 키(DATA_GO_KR_KEY, LH는 포털에서 따로 활용신청), 기업마당은 기업마당에서 받은 키(BIZINFO_KEY),
+ * 온통청년은 온통청년에서 받은 키(YOUTH_API_KEY).
+ * 따로 받는 키(BIZINFO_KEY, YOUTH_API_KEY)가 없으면 그 소스만 건너뛴다 (키를 받기 전에도 수집이 실패로 표시되지 않게)
  *
  * 하는 일: 공공데이터 API에서 받아 변환(src/domain/collect) → notice에 저장 → sync_log에 기록
  * - source + source_id가 같으면 고치고, 없으면 추가한다. 운영자가 고정한(is_locked) 공고는 건너뛴다
@@ -20,7 +21,11 @@ const DEFAULT_URLS = {
   gov24: "https://api.odcloud.kr/api/gov24/v3/serviceList",
   bizinfo: "https://www.bizinfo.go.kr/uss/rss/bizinfoApi.do",
   lh: "https://apis.data.go.kr/B552555/lhLeaseNoticeInfo1/lhLeaseNoticeInfo1",
+  youthcenter: "https://www.youthcenter.go.kr/go/ythip/getPlcy",
 };
+
+// 따로 받는 인증키가 있어야 하는 소스. 키가 없으면 그 소스만 건너뛴다
+const OWN_KEYS: Partial<Record<SourceName, string>> = { bizinfo: "BIZINFO_KEY", youthcenter: "YOUTH_API_KEY" };
 
 type SourceName = keyof typeof DEFAULT_URLS;
 type Item = Record<string, unknown>;
@@ -39,6 +44,8 @@ const SOURCES: Record<SourceName, SourceSpec> = {
   bizinfo: { url: process.env.BIZINFO_URL || DEFAULT_URLS.bizinfo, perPage: 0, cond: {} },
   // LH는 최근 1년 안에 게시된 공고를 1,000건씩 받아 아직 마감 전인 주거·상가 공고만 남긴다 (fetchLh)
   lh: { url: process.env.LH_URL || DEFAULT_URLS.lh, perPage: 1000, cond: {} },
+  // 온통청년은 전체 약 4천 건을 100건씩 받는다 (fetchYouthcenter)
+  youthcenter: { url: process.env.YOUTH_URL || DEFAULT_URLS.youthcenter, perPage: 100, cond: {} },
 };
 
 const LH_LOOKBACK_DAYS = 365; // 접수가 길게 열려 있는 공고(선착순 등)도 놓치지 않게
@@ -60,7 +67,7 @@ function serviceKey(): string {
 
 // 오류 메시지에 인증키가 섞여 기록되지 않게 가린다
 function maskKey(text: string): string {
-  return text.replace(/(serviceKey|crtfcKey)=[^&\s"<]*/g, "$1=***");
+  return text.replace(/(serviceKey|crtfcKey|apiKeyNm)=[^&\s"<]*/g, "$1=***");
 }
 
 // 기업마당: 마감되지 않은 공고를 한 번에 받는다 (searchCnt=0이면 전부). 응답은 { jsonArray: [...] }
@@ -103,6 +110,34 @@ async function fetchLh(spec: SourceSpec): Promise<Item[]> {
   return items.filter((item) => shouldCollectLh(item, today));
 }
 
+// 온통청년: 페이지(pageNum)마다 100건. 응답은 { resultCode, resultMessage, result: { pagging: { totCount }, youthPolicyList } }
+// 신청기간이 끝난 정책(마감 코드)은 받지 않는다
+async function fetchYouthcenter(spec: SourceSpec): Promise<Item[]> {
+  const { APPLY_CLOSED } = await import("../src/domain/collect/youthcenter");
+  const items: Item[] = [];
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const params = new URLSearchParams({
+      apiKeyNm: cleanKey(process.env.YOUTH_API_KEY),
+      pageNum: String(page),
+      pageSize: String(spec.perPage),
+      rtnType: "json",
+    });
+    const res = await fetch(`${spec.url}?${params}`);
+    const body = await res.text();
+    if (!res.ok) throw new Error(`HTTP ${res.status}: ${maskKey(body.slice(0, 200))}`);
+    const json = JSON.parse(body) as {
+      resultCode?: number;
+      resultMessage?: string;
+      result?: { pagging?: { totCount?: number }; youthPolicyList?: Item[] };
+    };
+    if (json.resultCode !== 200) throw new Error(`온통청년 API 오류: ${maskKey(String(json.resultMessage ?? json.resultCode))}`);
+    const list = json.result?.youthPolicyList ?? [];
+    items.push(...list);
+    if (list.length < spec.perPage || items.length >= (json.result?.pagging?.totCount ?? Infinity)) break;
+  }
+  return items.filter((item) => String(item.aplyPrdSeCd ?? "") !== APPLY_CLOSED);
+}
+
 async function fetchAll(spec: SourceSpec): Promise<Item[]> {
   const items: Item[] = [];
   for (let page = 1; page <= MAX_PAGES; page++) {
@@ -128,6 +163,7 @@ async function collect(source: SourceName) {
   const { fromGov24 } = await import("../src/domain/collect/gov24");
   const { fromBizinfo } = await import("../src/domain/collect/bizinfo");
   const { fromLh } = await import("../src/domain/collect/lh");
+  const { fromYouthcenter } = await import("../src/domain/collect/youthcenter");
   const { eq, sql } = await import("drizzle-orm");
 
   const [log] = await db.insert(syncLog).values({ source, startedAt: new Date() }).returning({ id: syncLog.id });
@@ -139,10 +175,18 @@ async function collect(source: SourceName) {
         ? await fetchBizinfo(SOURCES[source])
         : source === "lh"
           ? await fetchLh(SOURCES[source])
-          : await fetchAll(SOURCES[source]);
+          : source === "youthcenter"
+            ? await fetchYouthcenter(SOURCES[source])
+            : await fetchAll(SOURCES[source]);
     stats.fetched = items.length;
 
-    const transform = { kstartup: fromKstartup, gov24: fromGov24, bizinfo: fromBizinfo, lh: fromLh }[source];
+    const transform = {
+      kstartup: fromKstartup,
+      gov24: fromGov24,
+      bizinfo: fromBizinfo,
+      youthcenter: fromYouthcenter,
+      lh: fromLh,
+    }[source];
     const records = items.flatMap((item) => {
       try {
         const record = transform(item);
@@ -213,8 +257,9 @@ async function main() {
 
   let failed = false;
   for (const source of only ? [only] : (Object.keys(SOURCES) as SourceName[])) {
-    if (source === "bizinfo" && !cleanKey(process.env.BIZINFO_KEY)) {
-      console.log("- bizinfo: BIZINFO_KEY가 없어 건너뜀");
+    const ownKey = OWN_KEYS[source];
+    if (ownKey && !cleanKey(process.env[ownKey])) {
+      console.log(`- ${source}: ${ownKey}가 없어 건너뜀`);
       continue;
     }
     try {
