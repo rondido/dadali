@@ -272,6 +272,7 @@ test.describe("첫 화면 지역 탭줄", () => {
 
   test("지역을 고르고 전체 지원사업 보기를 누르면 그 지역의 지원사업을 엽니다", async ({ page }) => {
     await tab(page, "부산").click();
+    await expect(tab(page, "부산")).toHaveAttribute("aria-pressed", "true");
     await page.getByRole("button", { name: "전체 지원사업 보기" }).click();
 
     await expect(page).toHaveURL(/region=26/);
