@@ -4,7 +4,7 @@
  * 실행: npm run collect            모든 소스
  *       npm run collect -- gov24   한 소스만
  *
- * 인증키: K-Startup·정부24는 공공데이터포털 키(DATA_GO_KR_KEY), 기업마당은 기업마당에서 받은 키(BIZINFO_KEY).
+ * 인증키: K-Startup·정부24·LH는 공공데이터포털 키(DATA_GO_KR_KEY, LH는 포털에서 따로 활용신청), 기업마당은 기업마당에서 받은 키(BIZINFO_KEY).
  * BIZINFO_KEY가 없으면 기업마당만 건너뛴다 (키를 받기 전에도 매일 수집이 실패로 표시되지 않게)
  *
  * 하는 일: 공공데이터 API에서 받아 변환(src/domain/collect) → notice에 저장 → sync_log에 기록
@@ -19,6 +19,7 @@ const DEFAULT_URLS = {
   kstartup: "https://apis.data.go.kr/B552735/kisedKstartupService01/getAnnouncementInformation01",
   gov24: "https://api.odcloud.kr/api/gov24/v3/serviceList",
   bizinfo: "https://www.bizinfo.go.kr/uss/rss/bizinfoApi.do",
+  lh: "https://apis.data.go.kr/B552555/lhLeaseNoticeInfo1/lhLeaseNoticeInfo1",
 };
 
 type SourceName = keyof typeof DEFAULT_URLS;
@@ -36,7 +37,11 @@ const SOURCES: Record<SourceName, SourceSpec> = {
   gov24: { url: process.env.GOV24_URL || DEFAULT_URLS.gov24, perPage: 1000, cond: {} },
   // 기업마당은 한 번에 전부 받는다 (fetchBizinfo, perPage·cond를 쓰지 않음)
   bizinfo: { url: process.env.BIZINFO_URL || DEFAULT_URLS.bizinfo, perPage: 0, cond: {} },
+  // LH는 최근 1년 안에 게시된 공고를 1,000건씩 받아 아직 마감 전인 주거·상가 공고만 남긴다 (fetchLh)
+  lh: { url: process.env.LH_URL || DEFAULT_URLS.lh, perPage: 1000, cond: {} },
 };
+
+const LH_LOOKBACK_DAYS = 365; // 접수가 길게 열려 있는 공고(선착순 등)도 놓치지 않게
 
 const MAX_PAGES = 50; // 응답이 이상해도 끝없이 돌지 않게
 const BATCH = 500;
@@ -70,6 +75,34 @@ async function fetchBizinfo(spec: SourceSpec): Promise<Item[]> {
   return Array.isArray(json.jsonArray) ? json.jsonArray : (json.jsonArray?.item ?? []);
 }
 
+// LH: 공고 게시일 구간(PAN_ST_DT~PAN_ED_DT)으로 받는다. 응답은 [ { dsSch }, { dsList, resHeader } ]
+// 최신 게시순으로 오며 건수는 각 항목의 ALL_CNT에 있다
+async function fetchLh(spec: SourceSpec): Promise<Item[]> {
+  const { shouldCollectLh } = await import("../src/domain/collect/lh");
+  const compact = (date: Date) => date.toISOString().slice(0, 10).replace(/-/g, "");
+  const now = new Date(Date.now() + 9 * 60 * 60 * 1000); // 한국 시간 기준 날짜
+  const from = new Date(now.getTime() - LH_LOOKBACK_DAYS * 24 * 60 * 60 * 1000);
+  const today = now.toISOString().slice(0, 10);
+
+  const items: Item[] = [];
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const params = new URLSearchParams({
+      PG_SZ: String(spec.perPage),
+      PAGE: String(page),
+      PAN_ST_DT: compact(from),
+      PAN_ED_DT: compact(now),
+    });
+    const res = await fetch(`${spec.url}?serviceKey=${serviceKey()}&${params}`);
+    const body = await res.text();
+    if (!res.ok) throw new Error(`HTTP ${res.status}: ${maskKey(body.slice(0, 200))}`);
+    const json = JSON.parse(body) as { dsList?: Item[] }[];
+    const list = json.find((part) => Array.isArray(part.dsList))?.dsList ?? [];
+    items.push(...list);
+    if (list.length < spec.perPage || items.length >= Number(list[0]?.ALL_CNT ?? Infinity)) break;
+  }
+  return items.filter((item) => shouldCollectLh(item, today));
+}
+
 async function fetchAll(spec: SourceSpec): Promise<Item[]> {
   const items: Item[] = [];
   for (let page = 1; page <= MAX_PAGES; page++) {
@@ -94,16 +127,22 @@ async function collect(source: SourceName) {
   const { fromKstartup } = await import("../src/domain/collect/kstartup");
   const { fromGov24 } = await import("../src/domain/collect/gov24");
   const { fromBizinfo } = await import("../src/domain/collect/bizinfo");
+  const { fromLh } = await import("../src/domain/collect/lh");
   const { eq, sql } = await import("drizzle-orm");
 
   const [log] = await db.insert(syncLog).values({ source, startedAt: new Date() }).returning({ id: syncLog.id });
   const stats = { fetched: 0, inserted: 0, updated: 0, failed: 0 };
 
   try {
-    const items = source === "bizinfo" ? await fetchBizinfo(SOURCES[source]) : await fetchAll(SOURCES[source]);
+    const items =
+      source === "bizinfo"
+        ? await fetchBizinfo(SOURCES[source])
+        : source === "lh"
+          ? await fetchLh(SOURCES[source])
+          : await fetchAll(SOURCES[source]);
     stats.fetched = items.length;
 
-    const transform = { kstartup: fromKstartup, gov24: fromGov24, bizinfo: fromBizinfo }[source];
+    const transform = { kstartup: fromKstartup, gov24: fromGov24, bizinfo: fromBizinfo, lh: fromLh }[source];
     const records = items.flatMap((item) => {
       try {
         const record = transform(item);
@@ -170,7 +209,7 @@ async function collect(source: SourceName) {
 
 async function main() {
   const only = process.argv[2] as SourceName | undefined;
-  if (only && !(only in SOURCES)) throw new Error(`알 수 없는 소스: ${only} (kstartup, gov24, bizinfo 중 하나)`);
+  if (only && !(only in SOURCES)) throw new Error(`알 수 없는 소스: ${only} (${Object.keys(SOURCES).join(", ")} 중 하나)`);
 
   let failed = false;
   for (const source of only ? [only] : (Object.keys(SOURCES) as SourceName[])) {

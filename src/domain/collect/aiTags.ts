@@ -57,6 +57,8 @@ const TAG_FIELDS: Record<NoticeRecord["source"], string[]> = {
     "pblancNm", "jrsdInsttNm", "excInsttNm", "pldirSportRealmLclasCodeNm", "pldirSportRealmMlsfcCodeNm", "trgetNm",
     "hashtags", "bsnsSumryCn",
   ],
+  // 상태(PAN_SS)·건수(ALL_CNT)·순번(RNUM)은 매번 바뀌어 넣지 않는다
+  lh: ["PAN_NM", "UPP_AIS_TP_NM", "AIS_TP_CD_NM", "CNP_CD_NM"],
 };
 
 const FIELD_MAX = 1500; // 한 필드가 아주 길어도 비용이 튀지 않게 자른다
