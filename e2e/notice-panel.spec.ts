@@ -101,6 +101,8 @@ test("패널이 열린 채 다른 카드를 누르면 내용만 바뀝니다", a
 test.describe("패널 닫기", () => {
   test("Esc를 누르면 닫히고 초점이 그 카드로 돌아갑니다", async ({ page }) => {
     await openCard(page, SEOUL);
+    // 패널이 열리고 주소에 공고가 남은 뒤에 Esc를 누릅니다 (그 전에 누르면 닫을 패널이 아직 없습니다)
+    await expect(page).toHaveURL(/notice=s25/);
     await page.keyboard.press("Escape");
 
     await expect(panel(page)).toHaveCount(0);
@@ -144,8 +146,13 @@ test.describe("모바일", () => {
   test("아래에서 올라오는 시트로 열고 원문 버튼을 화면 안에 보여줍니다", async ({ page }) => {
     await openCard(page, SEOUL);
 
-    const box = (await panel(page).boundingBox())!;
-    expect(box.y + box.height).toBeCloseTo(844, 0);
+    // 시트가 아래에서 올라오는 애니메이션이 끝난 뒤의 위치를 잽니다
+    await expect
+      .poll(async () => {
+        const box = (await panel(page).boundingBox())!;
+        return Math.round(box.y + box.height);
+      })
+      .toBe(844);
     await expect(panel(page).getByRole("link", { name: /찾아보기|공식 사이트에서 보기/ })).toBeInViewport();
   });
 
