@@ -111,9 +111,10 @@ async function fetchLh(spec: SourceSpec): Promise<Item[]> {
 }
 
 // 온통청년: 페이지(pageNum)마다 100건. 응답은 { resultCode, resultMessage, result: { pagging: { totCount }, youthPolicyList } }
-// 신청기간이 끝난 정책(마감 코드)은 받지 않는다
+// 신청기간이 끝난 정책(마감 코드이거나 마감일이 지난 것)은 받지 않는다
 async function fetchYouthcenter(spec: SourceSpec): Promise<Item[]> {
-  const { APPLY_CLOSED } = await import("../src/domain/collect/youthcenter");
+  const { shouldCollectYouthcenter } = await import("../src/domain/collect/youthcenter");
+  const today = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10); // 한국 시간 기준 오늘
   const items: Item[] = [];
   for (let page = 1; page <= MAX_PAGES; page++) {
     const params = new URLSearchParams({
@@ -135,7 +136,7 @@ async function fetchYouthcenter(spec: SourceSpec): Promise<Item[]> {
     items.push(...list);
     if (list.length < spec.perPage || items.length >= (json.result?.pagging?.totCount ?? Infinity)) break;
   }
-  return items.filter((item) => String(item.aplyPrdSeCd ?? "") !== APPLY_CLOSED);
+  return items.filter((item) => shouldCollectYouthcenter(item, today));
 }
 
 async function fetchAll(spec: SourceSpec): Promise<Item[]> {

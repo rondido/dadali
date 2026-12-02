@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { REGIONS } from "@/domain/search/conditionValues";
-import { fromYouthcenter, periodOf, regionCodesOf } from "./youthcenter";
+import { fromYouthcenter, periodOf, regionCodesOf, shouldCollectYouthcenter } from "./youthcenter";
 
 // 온통청년 청년정책 API(getPlcy) 응답 항목 이름으로 만든 정책
 const ITEM = {
@@ -63,13 +63,39 @@ describe("fromYouthcenter", () => {
   });
 });
 
+describe("shouldCollectYouthcenter", () => {
+  const today = "2026-12-02";
+
+  it("마감일이 오늘 이후인 정책과 상시 정책은 받습니다", () => {
+    expect(shouldCollectYouthcenter({ aplyPrdSeCd: "0057001", aplyYmd: "20261116 ~ 20261207" }, today)).toBe(true);
+    expect(shouldCollectYouthcenter({ aplyPrdSeCd: "0057001", aplyYmd: "20261116 ~ 20261202" }, today)).toBe(true);
+    expect(shouldCollectYouthcenter({ aplyPrdSeCd: "0057002", aplyYmd: "" }, today)).toBe(true);
+  });
+
+  it("마감 코드이거나 마감일이 지난 정책은 뺍니다", () => {
+    expect(shouldCollectYouthcenter({ aplyPrdSeCd: "0057003", aplyYmd: "" }, today)).toBe(false);
+    expect(shouldCollectYouthcenter({ aplyPrdSeCd: "0057001", aplyYmd: "20260323 ~ 20260504" }, today)).toBe(false);
+  });
+
+  it("회차가 여러 번이면 마지막 회차의 마감일로 봅니다", () => {
+    const item = { aplyPrdSeCd: "0057001", aplyYmd: "20260301 ~ 20260331\n20261201 ~ 20261231" };
+    expect(shouldCollectYouthcenter(item, today)).toBe(true);
+  });
+});
+
 describe("regionCodesOf", () => {
   it("시군구 코드 앞 2자리로 시·도를 찾고, 옛 강원·전북 코드는 지금 코드로 바꿉니다", () => {
     expect(regionCodesOf({ zipCd: "42110,45111,11110" })).toEqual(["51", "52", "11"]);
   });
 
-  it("시·도 17곳이 모두 있으면 전국입니다", () => {
+  it("전남광주통합특별시 코드(12)는 광주·전남 둘 다로 둡니다", () => {
+    expect(regionCodesOf({ zipCd: "12330,12760" })).toEqual(["29", "46"]);
+  });
+
+  it("시·도 17곳이 모두 있으면 전국입니다 (광주·전남이 통합 코드로 와도)", () => {
     expect(regionCodesOf({ zipCd: REGIONS.map((r) => `${r.value}110`).join(",") })).toEqual([]);
+    const merged = REGIONS.filter((r) => r.value !== "29" && r.value !== "46").map((r) => `${r.value}110`);
+    expect(regionCodesOf({ zipCd: [...merged, "12110"].join(",") })).toEqual([]);
   });
 
   it("코드가 없으면 주관기관 이름으로 찾고, 그것도 모르면 전국입니다", () => {

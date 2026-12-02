@@ -30,8 +30,9 @@ const TOPICS_BY_SUBFIELD_WORD: [string, Topic][] = [
   ["취업", "job"],
 ];
 
-// 시군구 코드 앞 2자리의 옛 시·도 코드 → 지금 코드 (강원 42→51, 전북 45→52)
-const OLD_SIDO: Record<string, RegionCode> = { "42": "51", "45": "52" };
+// 시군구 코드 앞 2자리 중 검색 지역 코드와 다른 것 → 지금 코드
+// 강원 42→51, 전북 45→52, 전남광주통합특별시 12→광주·전남 둘 다 (검색은 아직 광주·전남을 따로 고른다)
+const SIDO_ALIASES: Record<string, RegionCode[]> = { "42": ["51"], "45": ["52"], "12": ["29", "46"] };
 
 function listOf(value: unknown): string[] {
   return cleanText(value)
@@ -47,7 +48,7 @@ export function regionCodesOf(item: Record<string, unknown>): RegionCode[] {
   const fromZip = unique(
     listOf(item.zipCd)
       .map((zip) => zip.slice(0, 2))
-      .map((sido) => OLD_SIDO[sido] ?? sido)
+      .flatMap((sido): string[] => SIDO_ALIASES[sido] ?? [sido])
       .filter(isRegionCode),
   );
   if (fromZip.length >= REGIONS.length) return [];
@@ -76,6 +77,17 @@ export function periodOf(item: Record<string, unknown>): Period {
     return { applyStart: null, applyEnd: null, isAlways: true, parseStatus: "no_date" };
   }
   return { applyStart: null, applyEnd: null, isAlways: false, parseStatus: "check" };
+}
+
+// 받을 정책만: 마감 코드가 아니고, 신청 기간이 있으면 마감일이 오늘 이후
+// 회차가 여러 번이면 마지막 회차의 마감일로 본다 (첫 회차가 끝나도 다음 회차가 남아 있을 수 있다)
+export function shouldCollectYouthcenter(item: Record<string, unknown>, today: IsoDate): boolean {
+  if (cleanText(item.aplyPrdSeCd) === APPLY_CLOSED) return false;
+  const ends = [...cleanText(item.aplyYmd).matchAll(new RegExp(COMPACT_RANGE, "g"))]
+    .map((m) => parseCompactDate(m[2]))
+    .filter((end): end is IsoDate => end !== null);
+  const lastEnd = ends.length > 0 ? ends.sort().at(-1)! : periodOf(item).applyEnd;
+  return lastEnd === null || lastEnd >= today;
 }
 
 // 원문 주소: 신청 주소 → 참고 주소 → 온통청년 첫 화면. http(s)가 아닌 값("-", "없음")은 건너뛴다
