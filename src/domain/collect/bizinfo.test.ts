@@ -74,6 +74,22 @@ describe("fromBizinfo", () => {
     expect(fromBizinfo({ ...ITEM, hashtags: undefined, hashTags: "제주", jrsdInsttNm: "중소벤처기업부" }).regionCodes).toEqual(["50"]);
   });
 
+  it("제목 머리의 시·군·구를 기관명에 붙여 다른 시·군·구를 고르면 빠지게 합니다", () => {
+    const org = (pblancNm: string, jrsdInsttNm = "경기도") => fromBizinfo({ ...ITEM, pblancNm, jrsdInsttNm }).org;
+    expect(org("[경기] 부천시 2026년 특례보증 지원 계획 공고")).toBe("경기도 부천시");
+    expect(org("[대전] 유성구 2026년 소상공인 특례보증 지원사업 공고", "대전광역시")).toBe("대전광역시 유성구");
+    expect(org("[전남광주] 광산구 2026년 청년 창업 지원", "전남광주통합특별시")).toBe("전남광주통합특별시 광산구");
+    expect(org("[경기] 용인특례시 반도체기업 기술보호 지원사업")).toBe("경기도 용인시");
+  });
+
+  it("그 시·도에 없는 이름이거나 머리말이 없으면 기관명을 그대로 둡니다", () => {
+    const org = (pblancNm: string, jrsdInsttNm = "경기도") => fromBizinfo({ ...ITEM, pblancNm, jrsdInsttNm }).org;
+    expect(org("[경기] 마포구 2026년 지원")).toBe("경기도");
+    expect(org("[경기] 2026년 경기도 중소기업 육성자금")).toBe("경기도");
+    expect(org("2026년 부천시 특례보증", "경기도")).toBe("경기도");
+    expect(org("[경기] 부천시 2026년 지원", "중소벤처기업부")).toBe("중소벤처기업부");
+  });
+
   it("http로 시작하는 원문 주소는 그대로 씁니다", () => {
     expect(fromBizinfo({ ...ITEM, pblancUrl: "https://www.bizinfo.go.kr/x" }).detailUrl).toBe("https://www.bizinfo.go.kr/x");
   });

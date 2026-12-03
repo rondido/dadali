@@ -6,7 +6,14 @@
 import { useState, type ReactNode } from "react";
 import AddCondition from "@/components/search/AddCondition";
 import { regionLabel, type RegionCode } from "@/domain/search/conditionValues";
-import { CHIP_KIND_LABEL, chipLabel, toChips, type ConditionChip, type SearchConditions } from "@/domain/search/conditions";
+import {
+  CHIP_KIND_LABEL,
+  chipLabel,
+  hasConditions,
+  toChips,
+  type ConditionChip,
+  type SearchConditions,
+} from "@/domain/search/conditions";
 import type { DetailFilters } from "@/domain/search/detailFilters";
 import { josa } from "@/domain/text/josa";
 import { afterLeave } from "@/hooks/ui/motion";
@@ -152,7 +159,9 @@ export default function ConditionBar({
       {usedKeywords.length > 0 && (
         <p className="text-sm text-ink-2 motion-safe:animate-fade-in">
           {quote(usedKeywords)}
-          {josa(lastWord(usedKeywords), "이", "가")} 들어간 공고만 보여요
+          {josa(lastWord(usedKeywords), "이", "가")} 들어간 공고
+          {/* 조건이 있으면 단어가 든 공고를 앞으로 올리기만 한다 (matchNotices의 keywordsNarrow와 같은 규칙) */}
+          {hasConditions(conditions) ? "를 먼저 보여요" : "만 보여요"}
         </p>
       )}
       {notUnderstood.length > 0 && (

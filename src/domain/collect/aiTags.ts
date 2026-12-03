@@ -2,8 +2,9 @@
 // 수집 규칙(kstartup.ts, gov24.ts)이 비워 둔 태그가 "전체 대상"으로 통과해 검색 결과에 관련 없는 공고가 섞이는 문제를 줄인다
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { AGE_GROUPS, INDUSTRIES, REGIONS, TARGETS, TOPICS } from "@/domain/search/conditionValues";
+import { AGE_GROUPS, INDUSTRIES, REGIONS, TARGETS, TOPICS, type RegionCode } from "@/domain/search/conditionValues";
 import type { NoticeRecord } from "./record";
+import { sidoCodesOfOrg } from "./regions";
 
 const values = <T extends { value: string }>(options: readonly T[]) =>
   options.map((o) => o.value) as [T["value"], ...T["value"][]];
@@ -32,6 +33,7 @@ export const TAG_SYSTEM_PROMPT = `너는 한국 정부·공공 지원사업을 �
 regions: 신청할 수 있는 사람의 거주지·사업장이 특정 시·도로 제한될 때만 그 시·도 코드. 전국 대상이거나 제한이 없으면 빈 배열.
   시·군·구, 구청, 시청, 지역 센터가 운영해 그 지역 주민·사업자만 대상이면 해당 시·도 코드를 넣는다.
   코드: ${REGIONS.map((r) => `${r.value} ${r.label}`).join(", ")}.
+  특별자치도는 셋이니 헷갈리지 않는다: 강원특별자치도 = 51 강원, 전북특별자치도 = 52 전북, 제주특별자치도 = 50 제주. 전북(전라북도)과 전남(전라남도)도 다른 곳이다.
 ages: 신청 자격에 나이 제한이 있을 때만. child = 만 18세 이하(영유아·아동·청소년·초중고생), youth = 대략 만 19~39세(청년), middle = 40~64세(중장년·신중년), senior = 65세 이상(노인·어르신).
   혜택을 받는 사람의 나이로 정한다. 보호자가 대신 신청하더라도 혜택이 아이에게 가면 child.
   나이 범위가 여러 그룹에 걸치면 해당 그룹을 모두 넣는다 (예: 고등학생·대학생 장학금 = child, youth). 나이 제한이 없으면 빈 배열.
@@ -77,6 +79,22 @@ export function contentHashOf(source: NoticeRecord["source"], raw: Record<string
 }
 
 const sorted = <T extends string>(list: T[]) => [...new Set(list)].sort();
+
+// 지자체 기관(기관명 첫 단어가 시·도 정식 이름)의 공고는 그 시·도 주민·사업자 대상으로 본다.
+// AI가 전국(빈 배열)으로 보거나 엉뚱한 시·도를 고르면 기관 시·도로 바로잡는다 (예: 강원 춘천시 공고를 광주로, 전북을 전남으로 붙인 경우)
+// AI 지역이 기관 시·도나 제목 머리의 [지역]과 하나라도 겹치면 그대로 둔다 ("[대구ㆍ경북]"처럼 여러 시·도 대상, 기관이 잘못 적힌 원본)
+// "서울 AI 허브"처럼 지역 이름으로 시작하는 공공기관은 지자체로 보지 않는다
+const SIDO_FULL_NAME = /^[가-힣]+(특별시|광역시|특별자치시|특별자치도|도)$/;
+const TITLE_REGIONS = /^\[([^\]]+)\]/;
+
+export function regionsWithOrg(regions: RegionCode[], org: string, title = ""): RegionCode[] {
+  const first = org.trim().split(/\s+/)[0] ?? "";
+  const fromOrg = SIDO_FULL_NAME.test(first) ? sidoCodesOfOrg(first) : [];
+  if (fromOrg.length === 0) return regions;
+  const fromTitle = (TITLE_REGIONS.exec(title)?.[1] ?? "").split(/[ㆍ·,\s]+/).flatMap((name) => sidoCodesOfOrg(name));
+  if (regions.some((code) => fromOrg.includes(code) || fromTitle.includes(code))) return regions;
+  return sorted(fromOrg);
+}
 
 // 모델 답을 저장할 모양으로 다듬는다
 // - 네 나이대를 모두 붙인 건 "나이 제한 없음"과 같다 (빈 배열 = 전체 대상 규칙에 맞춘다)

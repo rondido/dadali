@@ -54,12 +54,13 @@ export function toBoardColumns(matches: NoticeMatch[], today: IsoDate, order: Bo
     title,
     cards: withStatus
       .filter(({ status }) => statuses.includes(status))
-      // 맞춤순: 조건과 태그로 분명히 맞은 공고가 먼저, 그다음 대상이 적게 붙은(그 처지 전용) 공고, 시·도 전체 공고가 시·군·구 공고보다 먼저,
-      // 같으면 열의 원래 순서(시작·마감 빠른 순, 이름순). 마감순은 열의 원래 순서만 쓴다
+      // 맞춤순: 남은 단어가 든 공고가 맨 먼저, 그다음 조건과 태그로 분명히 맞은 공고, 대상이 적게 붙은(그 처지 전용) 공고,
+      // 시·도 전체 공고가 시·군·구 공고보다 먼저, 같으면 열의 원래 순서(시작·마감 빠른 순, 이름순). 마감순은 열의 원래 순서만 쓴다
       .sort(
         (a, b) =>
           (order === "match"
-            ? (b.match.strength ?? 0) - (a.match.strength ?? 0) ||
+            ? Number(b.match.keywordHit ?? false) - Number(a.match.keywordHit ?? false) ||
+              (b.match.strength ?? 0) - (a.match.strength ?? 0) ||
               targetBreadthOf(a.match) - targetBreadthOf(b.match) ||
               Number(a.match.local ?? false) - Number(b.match.local ?? false)
             : 0) || compare(a.match.notice, b.match.notice),

@@ -125,5 +125,19 @@ describe("interpretQuery", () => {
     it("지원·있나요 같은 흔한 말과 한 글자 단어는 모으지 않습니다", () => {
       expect(interpretQuery("지원 있나요 꼭", DICTIONARY).unknownTerms).toEqual([]);
     });
+
+    // 남은 단어는 그 단어가 든 공고만 남기므로, 사는 곳·처지를 말할 때 붙는 말이 남으면 결과가 거의 사라진다
+    // ("경기도에 살고 있는 30대" → "살고"가 든 공고 1건만 남던 문제)
+    it("사는 곳·처지를 말할 때 붙는 말은 모으지 않습니다", () => {
+      expect(interpretQuery("서울 사는 청년", DICTIONARY).unknownTerms).toEqual([]);
+      expect(interpretQuery("부산에 살고 있는 30대", DICTIONARY).unknownTerms).toEqual([]);
+      expect(interpretQuery("혼자 사는 청년", DICTIONARY).unknownTerms).toEqual([]);
+      expect(interpretQuery("카페 다니는 청년 구하기", DICTIONARY).unknownTerms).toEqual([]);
+    });
+
+    it("두 글자 이하 영문 조각은 모으지 않습니다 (세 글자부터는 모읍니다)", () => {
+      expect(interpretQuery("'or 1=1 ok", DICTIONARY).unknownTerms).toEqual([]);
+      expect(interpretQuery("esg 경영", DICTIONARY).unknownTerms).toEqual(["esg", "경영"]);
+    });
   });
 });

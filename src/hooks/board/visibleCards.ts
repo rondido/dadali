@@ -12,9 +12,9 @@ export function visibleLimit(loadMoreClicks: number, first: number = BOARD_PREVI
 // 상시 혜택은 수가 많아(수백~수천 건) 접수 중 공고를 묻히게 하므로, 처음에는 맞춤순 앞의 몇 건만 보이고 접어 둔다
 export const ALWAYS_COLLAPSED_COUNT = 3;
 
-// 조건과 태그로 분명히 맞은 공고 수 (맞춤순이라 열 앞쪽에 모여 있다)
+// 조건과 태그로 분명히 맞았거나 남은 단어가 든 공고 수 (맞춤순이라 열 앞쪽에 모여 있다)
 function matchedCount(cards: BoardCard[]): number {
-  return cards.filter((card) => (card.match.strength ?? 0) > 0).length;
+  return cards.filter((card) => (card.match.strength ?? 0) > 0 || card.match.keywordHit).length;
 }
 
 // 검색 조건과 분명히 맞은 공고가 보드 어딘가에 있는지. 없으면(조건 없이 전체 보기, 단어로만 찾기) 접지 않는다

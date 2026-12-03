@@ -23,6 +23,7 @@ import {
   TAG_MODEL_DATED,
   TAG_SYSTEM_PROMPT,
   normalizeAiTags,
+  regionsWithOrg,
   tagInputOf,
   tagModelOf,
   type AiTags,
@@ -39,6 +40,8 @@ interface Candidate {
   isAlways: boolean;
   contentHash: string;
   rawPayload: Record<string, unknown>;
+  org: string;
+  title: string;
 }
 
 function argValue(name: string): string | undefined {
@@ -82,7 +85,7 @@ async function main() {
     await db
       .update(notice)
       .set({
-        regionCodes: tags.regions,
+        regionCodes: regionsWithOrg(tags.regions, c.org, c.title),
         ageGroups: tags.ages,
         industries: tags.industries,
         targets: tags.targets,
@@ -102,6 +105,8 @@ async function main() {
     isAlways: notice.isAlways,
     contentHash: notice.contentHash,
     rawPayload: notice.rawPayload,
+    org: notice.org,
+    title: notice.title,
   };
   const anthropic = new Anthropic();
   const stats = { saved: 0, failed: 0 };

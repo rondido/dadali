@@ -175,7 +175,7 @@ describe("matchNotices", () => {
       noticeOf({ id: "other", title: "수출 바우처" }),
     ];
 
-    it("공고명이나 지원 내용 요약에 단어가 있는 공고만 남기고 태그를 붙입니다", () => {
+    it("조건 없이 단어만 있으면 공고명이나 요약에 단어가 있는 공고만 남기고 태그를 붙입니다", () => {
       const result = matchNotices(notices, EMPTY_CONDITIONS, ["복직"]);
 
       expect(result.matches.map((m) => [m.notice.id, m.reasons])).toEqual([
@@ -183,6 +183,20 @@ describe("matchNotices", () => {
         ["summary", ['"복직"']],
       ]);
       expect(result.usedKeywords).toEqual(["복직"]);
+      expect(result.keywordsNarrow).toBe(true);
+    });
+
+    // 단어로 거르면 "울산 퇴직자 일자리"가 "퇴직자"가 든 공고 1건만 남고 울산 일자리 공고가 모두 사라진다
+    it("조건이 있으면 거르지 않고, 단어가 든 공고에 표시만 해 앞으로 올리게 합니다", () => {
+      const result = matchNotices(notices, { ...EMPTY_CONDITIONS, region: "11" }, ["복직"]);
+
+      expect(result.matches.map((m) => [m.notice.id, m.keywordHit ?? false])).toEqual([
+        ["title", true],
+        ["summary", true],
+        ["other", false],
+      ]);
+      expect(result.matches.find((m) => m.notice.id === "title")?.reasons).toContain('"복직"');
+      expect(result.keywordsNarrow).toBe(false);
     });
 
     it("어느 공고에도 없는 단어로는 결과를 거르지 않습니다", () => {
