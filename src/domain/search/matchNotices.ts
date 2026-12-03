@@ -3,7 +3,7 @@
 // 시·군·구를 정하면 같은 시·도의 다른 시·군·구 기관 공고(대개 그 주민만 대상)를 뺀다. 시·군·구는 기관명에서 읽는다
 import type { Notice } from "@/domain/notice/notice";
 import { ageLabel, industryLabel, regionLabel, targetLabel, topicLabel } from "./conditionValues";
-import type { SearchConditions } from "./conditions";
+import { hasConditions, type SearchConditions } from "./conditions";
 import { orgDistrictOf } from "./districts";
 
 export interface NoticeMatch {
@@ -16,6 +16,8 @@ export interface NoticeMatch {
   local?: boolean;
   // 대상으로 찾아 분명히 맞았을 때 그 공고에 붙은 대상 수. 적을수록 그 처지 전용이라 같은 강도에서 먼저 보여준다
   targetBreadth?: number;
+  // 남은 단어가 공고명·요약에 들어 있다 (열 안에서 맨 앞으로 올린다)
+  keywordHit?: boolean;
 }
 
 // 대상이 분명히 맞지 않은 공고는 전용 혜택 뒤로 보낸다
@@ -24,8 +26,10 @@ export const targetBreadthOf = (match: Pick<NoticeMatch, "targetBreadth">) => ma
 
 export interface MatchResult {
   matches: NoticeMatch[];
-  // 공고명·지원 내용 요약에서 찾아 결과를 좁히는 데 쓴 단어 (기획서 F07 남은 단어 검색)
+  // 공고명·지원 내용 요약에서 찾은 단어 (기획서 F07 남은 단어 검색)
   usedKeywords: string[];
+  // 단어로 결과를 좁혔는지(true), 단어가 든 공고를 앞으로 올리기만 했는지(false)
+  keywordsNarrow: boolean;
 }
 
 // 한 가지 조건(지역·나이대·하는 일)을 판정한다: 통과 못 하면 null, 통과하면 붙일 태그(없으면 빈 배열)
@@ -99,15 +103,15 @@ export function matchNotices(notices: Notice[], conditions: SearchConditions, ke
 
   // 어느 공고에도 없는 단어로 결과를 0건으로 만들지 않도록, 한 건이라도 걸리는 단어만 쓴다
   const usedKeywords = keywords.filter((k) => matches.some((m) => containsKeyword(m.notice, k)));
-  if (usedKeywords.length === 0) return { matches, usedKeywords };
+  if (usedKeywords.length === 0) return { matches, usedKeywords, keywordsNarrow: false };
 
-  return {
-    usedKeywords,
-    matches: matches
-      .filter((m) => usedKeywords.some((k) => containsKeyword(m.notice, k)))
-      .map((m) => ({
-        ...m,
-        reasons: [...m.reasons, ...usedKeywords.filter((k) => containsKeyword(m.notice, k)).map((k) => `"${k}"`)],
-      })),
-  };
+  // 조건이 있으면 단어가 든 공고를 앞으로 올리기만 하고 나머지도 남긴다.
+  // 단어로 거르면 "울산 퇴직자 일자리"가 "퇴직자"가 든 경찰청 공고 1건만 남고 울산 일자리 공고가 모두 사라진다
+  // 조건 없이 단어만 있으면 남길 근거가 단어뿐이라 그 단어가 든 공고만 보여준다
+  const keywordsNarrow = !hasConditions(conditions);
+  const marked = matches.map((m): NoticeMatch => {
+    const found = usedKeywords.filter((k) => containsKeyword(m.notice, k));
+    return found.length === 0 ? m : { ...m, keywordHit: true, reasons: [...m.reasons, ...found.map((k) => `"${k}"`)] };
+  });
+  return { usedKeywords, keywordsNarrow, matches: keywordsNarrow ? marked.filter((m) => m.keywordHit) : marked };
 }
