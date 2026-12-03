@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contentHashOf, normalizeAiTags, tagInputOf, tagModelOf, type AiTags } from "./aiTags";
+import { contentHashOf, normalizeAiTags, regionsWithOrg, tagInputOf, tagModelOf, type AiTags } from "./aiTags";
 
 const tags = (over: Partial<AiTags> = {}): AiTags => ({
   regions: [],
@@ -69,5 +69,28 @@ describe("tagModelOf", () => {
 describe("대상(가구 상황) 태그", () => {
   it("중복을 없애고 정렬해 저장합니다", () => {
     expect(normalizeAiTags(tags({ targets: ["lowincome", "disabled", "lowincome"] })).targets).toEqual(["disabled", "lowincome"]);
+  });
+});
+
+describe("regionsWithOrg", () => {
+  it("지자체 공고를 AI가 전국으로 보면 기관 시·도로 둡니다", () => {
+    expect(regionsWithOrg([], "서울특별시 종로구")).toEqual(["11"]);
+  });
+
+  it("AI가 다른 시·도를 고르면 기관 시·도로 바로잡습니다", () => {
+    expect(regionsWithOrg(["29"], "강원특별자치도 춘천시")).toEqual(["51"]);
+  });
+
+  it("AI 지역이 기관 시·도나 제목의 [지역]과 겹치면 그대로 둡니다", () => {
+    expect(regionsWithOrg(["46"], "전남광주통합특별시 광산구")).toEqual(["46"]);
+    expect(regionsWithOrg(["27", "47"], "대구광역시", "[대구ㆍ경북] 멘토링 지원")).toEqual(["27", "47"]);
+    expect(regionsWithOrg(["47"], "전북특별자치도", "[경북] 김천시 운전자금")).toEqual(["47"]);
+    expect(regionsWithOrg([], "전남광주통합특별시")).toEqual(["29", "46"]);
+  });
+
+  it("중앙부처·공공기관 공고는 AI 지역을 그대로 씁니다", () => {
+    expect(regionsWithOrg([], "고용노동부")).toEqual([]);
+    expect(regionsWithOrg(["41"], "한국토지주택공사")).toEqual(["41"]);
+    expect(regionsWithOrg([], "서울 AI 허브")).toEqual([]);
   });
 });

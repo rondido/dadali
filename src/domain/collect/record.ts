@@ -3,7 +3,7 @@ import type { IsoDate } from "@/domain/notice/notice";
 import type { AgeGroup, Industry, RegionCode, Target, Topic } from "@/domain/search/conditionValues";
 
 export interface NoticeRecord {
-  source: "kstartup" | "gov24" | "bizinfo";
+  source: "kstartup" | "gov24" | "bizinfo" | "youthcenter" | "lh";
   sourceId: string;
   title: string;
   org: string;

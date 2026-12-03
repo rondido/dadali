@@ -137,12 +137,14 @@ export async function loadHomeData(
       ? []
       : [asc(sql`(case when ${conditions.target} = any(${notice.targets}) then cardinality(${notice.targets}) else ${NOT_TARGETED} end)`)];
   // 분명히 맞은 혜택을 먼저, 그다음 대상 전용 혜택, 시·도 전체 혜택, 많이 찾는 혜택(조회수), 이름순 (boardColumns의 상시 열과 같은 순서)
+  // 남은 단어가 든 혜택을 맨 앞으로 (matchNotices의 keywordHit, boardColumns의 맞춤순과 같은 순서). 아래 keywordWhere를 쓴다
+  const keywordFirst = () => (keywordWhere ? [desc(sql`(case when ${keywordWhere} then 1 else 0 end)`)] : []);
   const alwaysRowsOf = (where: ReturnType<typeof and>) =>
     db
       .select(columns)
       .from(notice)
       .where(where)
-      .orderBy(desc(strength), ...targetFirst, ...localLast, desc(views), asc(notice.title))
+      .orderBy(...keywordFirst(), desc(strength), ...targetFirst, ...localLast, desc(views), asc(notice.title))
       .limit(ALWAYS_LIMIT);
   const countOf = async (where: ReturnType<typeof and>) => (await db.select({ n: count() }).from(notice).where(where))[0].n;
 
@@ -154,10 +156,10 @@ export async function loadHomeData(
       ? or(...keywords.flatMap((word) => [ilike(notice.title, likeOf(word)), ilike(notice.summaryText, likeOf(word))]))
       : undefined;
 
-  // 상시 혜택 고르기: 남은 단어가 든 혜택이 있으면 그것을, 없으면 조건으로 고른다 (조건도 없으면 보내지 않는다)
-  // 단어가 든 혜택이 없을 때 조건으로 고르는 이유: 화면은 어느 공고에도 없는 단어를 무시하고 조건 결과를 보여준다
+  // 상시 혜택 고르기: 조건이 있으면 조건으로 고르고 남은 단어가 든 혜택을 앞에 둔다 (matchNotices와 같이 거르지 않는다)
+  // 조건 없이 단어만 있으면 그 단어가 든 혜택만, 단어가 든 혜택도 없고 조건도 없으면 보내지 않는다
   const loadAlways = async (): Promise<{ always: Row[]; alwaysTotal: number; picked: boolean }> => {
-    if (keywordWhere) {
+    if (keywordWhere && !filtered) {
       const where = and(alwaysWhere, keywordWhere);
       const [always, alwaysTotal] = await Promise.all([alwaysRowsOf(where), countOf(where)]);
       if (always.length > 0) return { always, alwaysTotal, picked: true };

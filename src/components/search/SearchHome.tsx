@@ -207,13 +207,18 @@ export default function SearchHome({
   // 항목 폭(건수 자릿수)이 바뀌어도 맞추려고 그린 뒤마다 위치를 재고, 같으면 다시 그리지 않는다
   const tabRefs = useRef<Partial<Record<"results" | "recent" | "saved", HTMLButtonElement | null>>>({});
   const [tabMark, setTabMark] = useState<{ left: number; width: number } | null>(null);
+  // 매 렌더 뒤에 재지만, 값이 같으면 상태를 건드리지 않는다.
+  // 같은 값을 돌려주는 setState라도 레이아웃 효과 안에서 부르면 동기 재렌더가 예약되어, 다른 갱신과 겹칠 때 무한 렌더가 된다
+  const tabMarkRef = useRef(tabMark);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const el = tabRefs.current[listView];
     if (!el) return;
     const left = el.offsetLeft;
     const width = el.offsetWidth;
-    setTabMark((current) => (current?.left === left && current.width === width ? current : { left, width }));
+    if (tabMarkRef.current?.left === left && tabMarkRef.current.width === width) return;
+    tabMarkRef.current = { left, width };
+    setTabMark(tabMarkRef.current);
   });
 
   // 이전·다음 공고: 지금 화면에 보이는 목록(검색 결과·최근·관심)의 순서를 그대로 따른다 (더보기로 펼친 줄까지)
@@ -235,14 +240,17 @@ export default function SearchHome({
 
   // 상세의 < > 버튼을 흐리게 할지: 목록이 그려진 뒤에 이웃이 있는지 본다.
   // 보기 전환·조건·더보기(목록 안쪽 상태)로 줄이 바뀌어도 맞추려고 매 렌더 뒤에 확인하고,
-  // 값이 같으면 같은 객체를 돌려줘 다시 그리지 않는다 (무한 렌더 방지)
+  // 값이 같으면 상태를 건드리지 않는다 (같은 값을 돌려주는 setState도 다시 그리기를 예약해, 매 렌더 효과에서는 무한 렌더가 된다)
   const [neighbors, setNeighbors] = useState({ prev: false, next: false });
+  const neighborsRef = useRef(neighbors);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!search.selectedNoticeId) return;
     const prev = neighborOf(-1) !== null;
     const next = neighborOf(1) !== null;
-    setNeighbors((current) => (current.prev === prev && current.next === next ? current : { prev, next }));
+    if (neighborsRef.current.prev === prev && neighborsRef.current.next === next) return;
+    neighborsRef.current = { prev, next };
+    setNeighbors(neighborsRef.current);
   });
 
   // 상세가 열려 있을 때 ↑/↓로도 이전·다음 공고를 연다 (글을 쓰는 중이거나 조건 추가 창이 열려 있으면 하지 않는다)

@@ -7,7 +7,7 @@
 // 구역 이름은 목록을 내려도 위에 붙어 있어, 지금 어느 구역을 보는지 글 없이 알 수 있다
 // 상시는 수가 많아 접수 중 공고를 묻히게 하므로 앞의 몇 건만 보이고 접어 둔다 (펼치기를 누르면 다른 구역처럼 더보기, 다시 접을 수 있다)
 // 검색 조건과 분명히 맞은 공고가 있으면 구역마다 처음에는 그 공고들만 보인다. 대상이 비어 통과한 공고는 더보기를 눌러야 보인다
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import NoticeRow from "@/components/board/NoticeRow";
 import { sectionOrderOf, type BoardCard, type BoardColumn, type BoardColumnKey } from "@/hooks/board/boardColumns";
 import { boardHasMatched, LOAD_MORE_STEP, matchedSectionsFirst, sectionLimit, visibleCards } from "@/hooks/board/visibleCards";
@@ -26,11 +26,23 @@ interface StatusBoardProps {
 
 interface RowGroup {
   label: string | null; // 묶음 이름 (화면 낭독기용). 나누지 않으면 null
+  divider?: boolean; // 묶음 앞에 이름을 가는 선과 함께 눈에도 보여준다
   cards: BoardCard[];
 }
 
-// 접수 중 구역만 마감 임박(7일 안)과 그 이후로 나눈다. 열 안의 순서(마감 빠른 순)는 그대로 둔다
-function groupsOf(key: BoardColumnKey, cards: BoardCard[]): RowGroup[] {
+// 검색한 단어가 든 공고와 그 밖의 공고 사이에 보이는 이름. 단어가 든 공고가 맨 앞에 모여 있다 (boardColumns의 맞춤순)
+const OTHERS_LABEL = "그 밖에 조건에 맞는 공고";
+
+// 남은 단어가 든 공고가 있으면 그 공고들과 나머지로 나눈다 (나머지 앞에 이름을 보여 검색한 내용과 다른 공고임을 알린다).
+// 아니면 접수 중 구역만 마감 임박(7일 안)과 그 이후로 나눈다. 열 안의 순서(마감 빠른 순)는 그대로 둔다
+export function groupsOf(key: BoardColumnKey, cards: BoardCard[], matchOrder: boolean): RowGroup[] {
+  const hits = cards.filter((card) => card.match.keywordHit);
+  if (matchOrder && hits.length > 0 && hits.length < cards.length) {
+    return [
+      { label: null, cards: hits },
+      { label: OTHERS_LABEL, divider: true, cards: cards.filter((card) => !card.match.keywordHit) },
+    ];
+  }
   if (key !== "ongoing") return [{ label: null, cards }];
   return [
     { label: "7일 안에 마감", cards: cards.filter((card) => card.urgent) },
@@ -100,25 +112,35 @@ export default function StatusBoard({
 
             {column.cards.length === 0
               ? !showNote && <p className="text-[15px] text-muted">공고가 없어요</p>
-              : groupsOf(column.key, visible).map((group) => (
-                  <ul key={group.label ?? column.key} aria-label={group.label ?? undefined} className="flex flex-col divide-y divide-line [&+&]:mt-6">
-                    {group.cards.map((card) => (
-                      <li
-                        key={card.match.notice.id}
-                        className={`bg-surface ${revealedOrder.has(card.match.notice.id) ? "motion-safe:animate-rise" : ""}`}
-                        style={revealedOrder.has(card.match.notice.id) ? { animationDelay: `${revealedOrder.get(card.match.notice.id)! * 40}ms` } : undefined}
+              : groupsOf(column.key, visible, matchOrder).map((group) => (
+                  <Fragment key={group.label ?? column.key}>
+                    {group.divider && (
+                      <p
+                        aria-hidden="true"
+                        className="mt-4 flex items-center gap-3 text-sm text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line"
                       >
-                        <NoticeRow
-                          card={card}
-                          recommended={recommendedIds.has(card.match.notice.id)}
-                          selected={card.match.notice.id === selectedId}
-                          viewed={viewedIds.has(card.match.notice.id)}
-                          saved={savedIds.has(card.match.notice.id)}
-                          onOpen={onOpen}
-                        />
-                      </li>
-                    ))}
-                  </ul>
+                        {group.label}
+                      </p>
+                    )}
+                    <ul aria-label={group.label ?? undefined} className="flex flex-col divide-y divide-line [&+&]:mt-6">
+                      {group.cards.map((card) => (
+                        <li
+                          key={card.match.notice.id}
+                          className={`bg-surface ${revealedOrder.has(card.match.notice.id) ? "motion-safe:animate-rise" : ""}`}
+                          style={revealedOrder.has(card.match.notice.id) ? { animationDelay: `${revealedOrder.get(card.match.notice.id)! * 40}ms` } : undefined}
+                        >
+                          <NoticeRow
+                            card={card}
+                            recommended={recommendedIds.has(card.match.notice.id)}
+                            selected={card.match.notice.id === selectedId}
+                            viewed={viewedIds.has(card.match.notice.id)}
+                            saved={savedIds.has(card.match.notice.id)}
+                            onOpen={onOpen}
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  </Fragment>
                 ))}
 
             {collapsed && hiddenCount > 0 && (

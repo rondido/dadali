@@ -72,6 +72,17 @@ describe("toBoardColumns", () => {
     expect(ids).toEqual(["soon-explicit", "later-explicit", "one-hit", "soon-open"]);
   });
 
+  it("맞춤순에서는 남은 단어가 든 공고가 조건과 더 많이 맞은 공고보다도 먼저입니다", () => {
+    const open = { applyStart: "2026-11-01" };
+    const matches = [
+      { notice: noticeOf({ ...open, id: "strong", applyEnd: "2026-11-12" }), reasons: [], strength: 3 },
+      { notice: noticeOf({ ...open, id: "keyword", applyEnd: "2026-11-30" }), reasons: [], strength: 1, keywordHit: true },
+    ];
+
+    const ids = toBoardColumns(matches, TODAY).find((c) => c.key === "ongoing")!.cards.map((c) => c.match.notice.id);
+    expect(ids).toEqual(["keyword", "strong"]);
+  });
+
   it("마감순이면 맞은 정도와 상관없이 마감 빠른 순입니다 (시·군·구 공고도 뒤로 보내지 않습니다)", () => {
     const open = { applyStart: "2026-11-01" };
     const matches = [

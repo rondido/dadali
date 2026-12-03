@@ -38,6 +38,7 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
           BIZINFO_KEY: ${{ secrets.BIZINFO_KEY }}
+          YOUTH_API_KEY: ${{ secrets.YOUTH_API_KEY }}
 
       # 새로 들어왔거나 내용이 바뀐 공고만 AI로 태깅한다 (scripts/tag.ts)
       # 한 번에 100건까지만: 비용이 튀지 않게 하고, 남은 건 다음 수집 때 이어서 한다 (100건이 모두 Opus여도 약 $0.4)
