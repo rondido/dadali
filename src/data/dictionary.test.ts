@@ -118,6 +118,12 @@ describe("대상(가구 상황) 낱말", () => {
     expect(unknownTerms).toEqual([]);
   });
 
+  it("할머니·할아버지는 어르신, 아기·애기는 출산·양육으로 봅니다", () => {
+    expect(interpretQuery("할머니 병원비", DICTIONARY).conditions.age).toBe("senior");
+    expect(interpretQuery("혼자 사는 할아버지", DICTIONARY)).toMatchObject({ conditions: { age: "senior" }, unknownTerms: [] });
+    expect(interpretQuery("애기 낳은 지 얼마 안 된", DICTIONARY)).toMatchObject({ conditions: { target: "parent" }, unknownTerms: [] });
+  });
+
   it("다자녀는 자녀(아동·청소년)로 읽지 않습니다", () => {
     expect(interpretQuery("다자녀", DICTIONARY).conditions.age).toBeNull();
   });
