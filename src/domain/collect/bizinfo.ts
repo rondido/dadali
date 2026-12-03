@@ -3,6 +3,7 @@
 // 소상공인·중소기업 대상 공고가 대부분이라 분류는 "기업·소상공인", 창업 분야만 "창업"으로 둔다
 import type { IsoDate } from "@/domain/notice/notice";
 import { REGIONS, type RegionCode, type Topic } from "@/domain/search/conditionValues";
+import { isDistrictOf, orgDistrictOf } from "@/domain/search/districts";
 import { contentHashOf } from "./aiTags";
 import { parseApplyPeriod, parseCompactDate } from "./dates";
 import { cleanText, toSummary, unique, type NoticeRecord } from "./record";
@@ -95,14 +96,28 @@ function detailUrlOf(item: Record<string, unknown>): string {
   return url;
 }
 
+// 시·군·구 사업은 소관기관이 시·도로만 오고, 시·군·구는 제목 머리에 있다 ("[경기] 부천시 2026년 ...", 소관기관 "경기도")
+// 기관명에 붙여("경기도 부천시") 화면에서 다른 시·군·구를 고르면 빠지게 한다 (orgDistrictOf와 같은 모양)
+const TITLE_DISTRICT = /^\[[^\]]+\]\s*([가-힣]+[시군구])\s/;
+
+export function orgOf(item: Record<string, unknown>, title: string): string {
+  const org = cleanText(item.jrsdInsttNm) || cleanText(item.author);
+  // 특례시는 시 이름으로 맞춘다 ("용인특례시" → "용인시")
+  const name = TITLE_DISTRICT.exec(title)?.[1]?.replace(/특례시$/, "시");
+  if (!org || !name || org.includes(" ")) return org;
+  const district = orgDistrictOf(`${org} ${name}`);
+  return district && district.regions.some((region) => isDistrictOf(region, name)) ? `${org} ${name}` : org;
+}
+
 export function fromBizinfo(item: Record<string, unknown>): NoticeRecord {
   const field = cleanText(item.pldirSportRealmLclasCodeNm) || cleanText(item.lcategory);
-  const org = cleanText(item.jrsdInsttNm) || cleanText(item.author);
+  const title = cleanText(item.pblancNm) || cleanText(item.title);
+  const org = orgOf(item, title);
 
   return {
     source: "bizinfo",
     sourceId: cleanText(item.pblancId) || cleanText(item.seq),
-    title: cleanText(item.pblancNm) || cleanText(item.title),
+    title,
     org: org || cleanText(item.excInsttNm) || "기업마당",
     categoryId: field === "창업" ? "C02" : "C03",
     ...periodOf(item.reqstBeginEndDe ?? item.reqstDt),
