@@ -3,6 +3,7 @@ export const SOURCE_INFO: Record<string, { name: string; url: string }> = {
   kstartup: { name: "K-Startup", url: "https://www.k-startup.go.kr" },
   gov24: { name: "정부24", url: "https://www.gov.kr" },
   bizinfo: { name: "기업마당", url: "https://www.bizinfo.go.kr" },
+  lh: { name: "LH청약플러스", url: "https://apply.lh.or.kr" },
   manual: { name: "혜택모아", url: "https://www.gov.kr" },
 };
 

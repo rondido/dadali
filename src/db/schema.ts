@@ -27,7 +27,7 @@ const tsvector = customType<{ data: string }>({
 const OFFICIAL_URL = sql.raw(String.raw`'^https?://([a-z0-9-]+\.)*(go\.kr|or\.kr|gov\.kr|sbiz24\.kr)(/|$)'`);
 
 // 공고 출처: 수집 API 또는 운영자 수동 입력
-export const sourceEnum = pgEnum("source", ["kstartup", "gov24", "bizinfo", "manual"]);
+export const sourceEnum = pgEnum("source", ["kstartup", "gov24", "bizinfo", "lh", "manual"]);
 
 // 수집 시 날짜 해석 결과
 export const parseStatusEnum = pgEnum("parse_status", ["ok", "no_date", "check"]);
