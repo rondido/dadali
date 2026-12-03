@@ -83,7 +83,7 @@ test.describe("먼저 보기", () => {
   test("조건과 분명히 맞은 공고 3건의 보드 카드에 표시합니다", async ({ page }) => {
     await page.goto("/?region=11&biz=retail");
 
-    await expect(recommendedCards(page)).toHaveCount(2);
+    await expect(recommendedCards(page)).toHaveCount(3);
     await expect(recommendedCards(page).filter({ hasText: "샘플 서울 소상공인 점포 환경개선 지원" })).toHaveCount(1);
     await expect(recommendedCards(page).filter({ hasText: "샘플 소상공인 경영 바우처" })).toHaveCount(1);
     await expect(recommendedCards(page).filter({ hasText: "샘플 스마트상점 기술 보급" })).toHaveCount(1);
